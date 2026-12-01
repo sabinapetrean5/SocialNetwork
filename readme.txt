@@ -55,7 +55,7 @@ After:  max(), map(), flatMap(), collect()
 
 In FriendshipService.removeFriendshipsOfUser(), friendship IDs are collected before deletion to avoid modifying the repository during stream traversal. AbstractFileRepository.loadData() uses IntStream.range() to preserve line numbers when reporting corrupted records.
 
-The Validator<T> interface is annotated with @FunctionalInterface and provides a default andThen() method for composing validation rules. In Main.java, the nameNoDigitsValidator lambda uses chars().anyMatch(Character::isDigit) and is combined with UserValidator.
+The Validator<T> interface is annotated with @FunctionalInterface and provides a default andThen() method for composing validation rules. In ui.Main.java, the nameNoDigitsValidator lambda uses chars().anyMatch(Character::isDigit) and is combined with UserValidator.
 
 The Repository<ID, E> interface defines a default findAll(Predicate<E> filter) method. UserCriteria provides reusable predicates for searching users by first or last name, while UserSearchDemo demonstrates Predicate.and(), or(), negate(), and Predicate.not().
 

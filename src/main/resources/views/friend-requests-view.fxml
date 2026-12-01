@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="ui.FriendRequestController"
+            prefWidth="850"
+            prefHeight="550">
+
+    <top>
+        <VBox spacing="15"
+              style="-fx-padding: 20;">
+
+            <Label text="Friend Requests"
+                   style="-fx-font-size: 22px;
+                          -fx-font-weight: bold;"/>
+
+            <Label fx:id="currentUserLabel"
+                   text="Select a user in the Users tab."
+                   style="-fx-font-size: 14px;"/>
+
+            <HBox spacing="10"
+                  alignment="CENTER_LEFT">
+
+                <Label text="Receiver ID:"/>
+
+                <TextField fx:id="receiverIdField"
+                           promptText="Enter receiver ID"
+                           prefWidth="160"/>
+
+                <Button fx:id="sendButton"
+                        text="Send Request"
+                        onAction="#handleSendRequest"
+                        disable="true"/>
+
+            </HBox>
+
+            <HBox spacing="10"
+                  alignment="CENTER_LEFT">
+
+                <Button fx:id="approveButton"
+                        text="Approve"
+                        onAction="#handleApprove"
+                        disable="true"/>
+
+                <Button fx:id="rejectButton"
+                        text="Reject"
+                        onAction="#handleReject"
+                        disable="true"/>
+
+            </HBox>
+
+        </VBox>
+    </top>
+
+    <center>
+        <TableView fx:id="requestsTable">
+            <placeholder>
+                <Label text="No received friend requests."/>
+            </placeholder>
+
+            <columns>
+
+                <TableColumn fx:id="idColumn"
+                             text="Request ID"
+                             prefWidth="100"/>
+
+                <TableColumn fx:id="senderColumn"
+                             text="Sender"
+                             prefWidth="200"/>
+
+                <TableColumn fx:id="receiverColumn"
+                             text="Receiver"
+                             prefWidth="200"/>
+
+                <TableColumn fx:id="statusColumn"
+                             text="Status"
+                             prefWidth="130"/>
+
+                <TableColumn fx:id="dateColumn"
+                             text="Request Date"
+                             prefWidth="200"/>
+
+            </columns>
+
+        </TableView>
+    </center>
+
+</BorderPane>

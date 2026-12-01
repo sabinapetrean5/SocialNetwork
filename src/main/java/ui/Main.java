@@ -1,3 +1,4 @@
+package ui;
 
 import demo.UserSearchDemo;
 import domain.Friendship;
@@ -7,7 +8,6 @@ import repository.factory.RepositoryFactory;
 import service.CommunityService;
 import service.FriendshipService;
 import service.UserService;
-import ui.ConsoleUI;
 import utils.Tuple;
 import validation.FriendshipValidator;
 import validation.UserValidator;

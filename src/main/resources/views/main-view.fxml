@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="ui.MainController"
+            prefWidth="950"
+            prefHeight="600">
+
+    <top>
+        <Label text="Social Network"
+               style="-fx-font-size: 24px;
+                      -fx-font-weight: bold;
+                      -fx-padding: 20;"/>
+    </top>
+
+    <center>
+        <TabPane tabClosingPolicy="UNAVAILABLE">
+
+            <tabs>
+
+                <!-- Users tab -->
+                <Tab text="Users">
+                    <content>
+                        <fx:include fx:id="usersView"
+                                    source="users-view.fxml"/>
+                    </content>
+                </Tab>
+
+                <!-- Friendships tab -->
+                <Tab text="Friendships">
+                    <content>
+                        <fx:include fx:id="friendshipsView"
+                                    source="friendships-view.fxml"/>
+                    </content>
+                </Tab>
+
+                <!-- Friend Requests tab -->
+                <Tab text="Friend Requests">
+                    <content>
+                        <fx:include fx:id="friendRequestsView"
+                                    source="friend-requests-view.fxml"/>
+                    </content>
+                </Tab>
+
+            </tabs>
+
+        </TabPane>
+    </center>
+
+</BorderPane>

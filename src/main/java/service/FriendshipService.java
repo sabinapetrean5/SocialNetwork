@@ -6,23 +6,31 @@ import domain.User;
 import repository.Repository;
 import repository.database.FriendshipDbRepository;
 import utils.Tuple;
+import utils.observer.Observable;
+import utils.observer.Observer;
 import utils.paging.Page;
 import utils.paging.Pageable;
 import validation.FriendshipValidator;
 import validation.ValidationException;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
 /**
  * Provides operations for managing friendships between users.
+ *
+ * <p>Implements Observable to notify registered observers
+ * whenever friendship data changes.</p>
  */
-public class FriendshipService {
+public class FriendshipService implements Observable {
 
     private final Repository<Tuple<Long, Long>, Friendship> friendshipRepository;
     private final UserService userService;
     private final FriendshipValidator friendshipValidator;
+
+    private final List<Observer> observers = new ArrayList<>();
 
     /**
      * Creates a friendship service with the required dependencies.
@@ -42,6 +50,44 @@ public class FriendshipService {
     }
 
     /**
+     * Registers an observer.
+     *
+     * @param observer the observer to register
+     */
+    @Override
+    public void addObserver(Observer observer) {
+        if (observer == null) {
+            throw new IllegalArgumentException(
+                    "Observer cannot be null."
+            );
+        }
+
+        if (!observers.contains(observer)) {
+            observers.add(observer);
+        }
+    }
+
+    /**
+     * Removes a registered observer.
+     *
+     * @param observer the observer to remove
+     */
+    @Override
+    public void removeObserver(Observer observer) {
+        observers.remove(observer);
+    }
+
+    /**
+     * Notifies all registered observers.
+     */
+    @Override
+    public void notifyObservers() {
+        for (Observer observer : List.copyOf(observers)) {
+            observer.update();
+        }
+    }
+
+    /**
      * Retrieves all friendships.
      *
      * @return an iterable containing all friendships
@@ -53,16 +99,9 @@ public class FriendshipService {
     /**
      * Retrieves a page of friends for a specified user.
      *
-     * <p>Pagination is supported by the database repository.
-     * The requested user must exist.</p>
-     *
      * @param userId the identifier of the user
      * @param pageable the requested page number and page size
      * @return a page containing the user's friends
-     * @throws IllegalArgumentException if userId or pageable is null
-     * @throws ValidationException if the user does not exist
-     * @throws UnsupportedOperationException if the repository
-     *         does not support friend pagination
      */
     public Page<User> getFriendsOnPage(
             Long userId,
@@ -98,16 +137,9 @@ public class FriendshipService {
     /**
      * Creates a friendship between two existing users.
      *
-     * <p>The identifiers are normalized to prevent the same
-     * friendship from being stored in both orders.</p>
-     *
      * @param firstUserId the identifier of the first user
      * @param secondUserId the identifier of the second user
-     * @return true if the friendship was added successfully;
-     *         false if the friendship already exists
-     * @throws ValidationException if an identifier is null,
-     *         the identifiers are equal, one of the users does not exist,
-     *         or the friendship is invalid
+     * @return true if the friendship was added successfully
      */
     public boolean addFriend(Long firstUserId, Long secondUserId) {
         if (firstUserId == null || secondUserId == null) {
@@ -141,7 +173,13 @@ public class FriendshipService {
 
         friendshipValidator.validate(friendship);
 
-        return friendshipRepository.save(friendship) == null;
+        boolean added = friendshipRepository.save(friendship) == null;
+
+        if (added) {
+            notifyObservers();
+        }
+
+        return added;
     }
 
     /**
@@ -149,10 +187,7 @@ public class FriendshipService {
      *
      * @param firstUserId the identifier of the first user
      * @param secondUserId the identifier of the second user
-     * @return true if the friendship was removed;
-     *         false if the friendship does not exist
-     * @throws ValidationException if an identifier is null
-     *         or both identifiers are equal
+     * @return true if the friendship was removed
      */
     public boolean removeFriend(Long firstUserId, Long secondUserId) {
         if (firstUserId == null || secondUserId == null) {
@@ -176,17 +211,15 @@ public class FriendshipService {
 
         friendshipRepository.delete(friendshipId);
 
+        notifyObservers();
+
         return true;
     }
 
     /**
      * Removes all friendships involving a specified user.
      *
-     * <p>The friendship identifiers are collected using the Stream API
-     * before the corresponding repository entries are deleted.</p>
-     *
-     * @param userId the identifier of the user whose friendships
-     *               must be removed
+     * @param userId the identifier of the user
      */
     public void removeFriendshipsOfUser(Long userId) {
 
@@ -203,5 +236,9 @@ public class FriendshipService {
                         .collect(Collectors.toList());
 
         friendshipsToDelete.forEach(friendshipRepository::delete);
+
+        if (!friendshipsToDelete.isEmpty()) {
+            notifyObservers();
+        }
     }
 }

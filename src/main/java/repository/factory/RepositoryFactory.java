@@ -22,7 +22,8 @@ import java.util.EnumMap;
 import java.util.Map;
 import java.util.Properties;
 import java.util.function.Function;
-
+import domain.FriendRequest;
+import repository.database.FriendRequestDbRepository;
 /**
  * Simple Factory. This is the only application class that knows the concrete
  * repository implementations.
@@ -35,6 +36,35 @@ public class RepositoryFactory {
     private final Properties properties;
     private final RepositoryType repositoryType;
     private Repository<Long, User> createdUserRepository;
+
+
+    /**
+     * Creates the PostgreSQL repository for friend requests.
+     *
+     * @return the friend request repository
+     * @throws RepositoryException if the user repository
+     *         has not been initialized or DATABASE is not selected
+     */
+    public Repository<Long, FriendRequest> createFriendRequestRepository() {
+        if (createdUserRepository == null) {
+            throw new RepositoryException(
+                    "Create the user repository before the friend request repository."
+            );
+        }
+
+        if (repositoryType != RepositoryType.DATABASE) {
+            throw new RepositoryException(
+                    "Friend requests currently require DATABASE persistence."
+            );
+        }
+
+        return new FriendRequestDbRepository(
+                requiredProperty("db.url"),
+                requiredProperty("db.user"),
+                requiredProperty("db.password"),
+                createdUserRepository
+        );
+    }
 
     /**
      * Maps each repository type to a Function that creates
