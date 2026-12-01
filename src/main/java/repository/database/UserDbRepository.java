@@ -3,7 +3,10 @@ package repository.database;
 
 import domain.User;
 import exceptions.RepositoryException;
-import repository.Repository;
+import repository.PagingRepository;
+import utils.paging.Page;
+import utils.paging.PageImpl;
+import utils.paging.Pageable;
 import validation.Validator;
 
 import java.sql.Connection;
@@ -17,12 +20,12 @@ import java.util.List;
 /**
  * JDBC repository for users stored in a PostgreSQL database.
  *
- * <p>Provides CRUD operations using prepared statements and
- * manages database resources through try-with-resources.</p>
+ * <p>Provides CRUD operations and pagination using prepared statements
+ * and manages database resources through try-with-resources.</p>
  *
  * <p>User IDs are generated automatically by PostgreSQL.</p>
  */
-public class UserDbRepository implements Repository<Long, User> {
+public class UserDbRepository implements PagingRepository<Long, User> {
 
     private final Validator<User> validator;
     private final String url;
@@ -137,6 +140,83 @@ public class UserDbRepository implements Repository<Long, User> {
         } catch (SQLException e) {
             throw new RepositoryException(
                     "Could not load users: " + e.getMessage(), e
+            );
+        }
+    }
+
+    /**
+     * Retrieves a page of users from the database, ordered by ID.
+     *
+     * <p>Uses PostgreSQL LIMIT and OFFSET to retrieve only the
+     * users belonging to the requested page.</p>
+     *
+     * @param pageable the requested page number and page size
+     * @return a page containing the requested users and the total
+     *         number of users in the database
+     * @throws IllegalArgumentException if pageable is null or invalid
+     * @throws RepositoryException if database access fails
+     */
+    @Override
+    public Page<User> findAllOnPage(Pageable pageable) {
+        if (pageable == null) {
+            throw new IllegalArgumentException(
+                    "Pageable cannot be null."
+            );
+        }
+
+        int pageNumber = pageable.getPageNumber();
+        int pageSize = pageable.getPageSize();
+
+        if (pageNumber < 0 || pageSize <= 0) {
+            throw new IllegalArgumentException(
+                    "Invalid page number or page size."
+            );
+        }
+
+        long offset = (long) pageNumber * pageSize;
+
+        List<User> users = new ArrayList<>();
+        int totalNumberOfElements;
+
+        String countSql = "SELECT COUNT(*) FROM users";
+
+        String pageSql =
+                "SELECT id, first_name, last_name " +
+                        "FROM users ORDER BY id LIMIT ? OFFSET ?";
+
+        try (Connection connection =
+                     DriverManager.getConnection(url, user, password)) {
+
+            try (PreparedStatement countStatement =
+                         connection.prepareStatement(countSql);
+                 ResultSet countResult = countStatement.executeQuery()) {
+
+                countResult.next();
+                totalNumberOfElements = countResult.getInt(1);
+            }
+
+            try (PreparedStatement pageStatement =
+                         connection.prepareStatement(pageSql)) {
+
+                pageStatement.setInt(1, pageSize);
+                pageStatement.setLong(2, offset);
+
+                try (ResultSet resultSet = pageStatement.executeQuery()) {
+                    while (resultSet.next()) {
+                        users.add(extractUser(resultSet));
+                    }
+                }
+            }
+
+            return new PageImpl<>(
+                    pageable,
+                    users,
+                    totalNumberOfElements
+            );
+
+        } catch (SQLException e) {
+            throw new RepositoryException(
+                    "Could not load user page: " + e.getMessage(), e
             );
         }
     }

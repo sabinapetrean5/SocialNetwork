@@ -6,6 +6,9 @@ import domain.User;
 import exceptions.RepositoryException;
 import repository.Repository;
 import utils.Tuple;
+import utils.paging.Page;
+import utils.paging.PageImpl;
+import utils.paging.Pageable;
 import validation.Validator;
 
 import java.sql.Connection;
@@ -26,6 +29,9 @@ import java.util.List;
  *
  * <p>Database operations use prepared statements and
  * try-with-resources for safe resource management.</p>
+ *
+ * <p>Supports pagination of a user's friends directly
+ * through PostgreSQL queries.</p>
  */
 public class FriendshipDbRepository
         implements Repository<Tuple<Long, Long>, Friendship> {
@@ -207,6 +213,120 @@ public class FriendshipDbRepository
         } catch (SQLException e) {
             throw new RepositoryException(
                     "Could not load friendships: " + e.getMessage(), e
+            );
+        }
+    }
+
+    /**
+     * Retrieves a page of friends belonging to a specified user.
+     *
+     * <p>Friendships are undirected, so the requested user
+     * may appear in either the id1 or id2 column.</p>
+     *
+     * <p>Pagination is performed directly in PostgreSQL
+     * using JOIN, LIMIT and OFFSET.</p>
+     *
+     * <p>Friends are ordered by their user IDs.</p>
+     *
+     * @param userId the identifier of the user
+     * @param pageable the requested page number and page size
+     * @return a page containing the user's friends and
+     *         the total number of friends
+     * @throws IllegalArgumentException if userId or pageable
+     *         is null, or pagination parameters are invalid
+     * @throws RepositoryException if database access fails
+     */
+    public Page<User> findFriendsOnPage(
+            Long userId,
+            Pageable pageable) {
+
+        if (userId == null || pageable == null) {
+            throw new IllegalArgumentException(
+                    "User ID and pageable cannot be null."
+            );
+        }
+
+        int pageNumber = pageable.getPageNumber();
+        int pageSize = pageable.getPageSize();
+
+        if (pageNumber < 0 || pageSize <= 0) {
+            throw new IllegalArgumentException(
+                    "Invalid page number or page size."
+            );
+        }
+
+        long offset = (long) pageNumber * pageSize;
+
+        String countSql = """
+                SELECT COUNT(*)
+                FROM friendships
+                WHERE id1 = ? OR id2 = ?
+                """;
+
+        String pageSql = """
+                SELECT u.id, u.first_name, u.last_name
+                FROM friendships f
+                JOIN users u
+                    ON u.id = CASE
+                        WHEN f.id1 = ? THEN f.id2
+                        ELSE f.id1
+                    END
+                WHERE f.id1 = ? OR f.id2 = ?
+                ORDER BY u.id
+                LIMIT ? OFFSET ?
+                """;
+
+        List<User> friends = new ArrayList<>();
+        int totalNumberOfElements;
+
+        try (Connection connection =
+                     DriverManager.getConnection(url, user, password)) {
+
+            try (PreparedStatement countStatement =
+                         connection.prepareStatement(countSql)) {
+
+                countStatement.setLong(1, userId);
+                countStatement.setLong(2, userId);
+
+                try (ResultSet rs = countStatement.executeQuery()) {
+                    rs.next();
+                    totalNumberOfElements = rs.getInt(1);
+                }
+            }
+
+            try (PreparedStatement pageStatement =
+                         connection.prepareStatement(pageSql)) {
+
+                pageStatement.setLong(1, userId);
+                pageStatement.setLong(2, userId);
+                pageStatement.setLong(3, userId);
+                pageStatement.setInt(4, pageSize);
+                pageStatement.setLong(5, offset);
+
+                try (ResultSet rs = pageStatement.executeQuery()) {
+                    while (rs.next()) {
+                        Long friendId = rs.getLong("id");
+                        String firstName = rs.getString("first_name");
+                        String lastName = rs.getString("last_name");
+
+                        friends.add(new User(
+                                firstName,
+                                lastName,
+                                friendId
+                        ));
+                    }
+                }
+            }
+
+            return new PageImpl<>(
+                    pageable,
+                    friends,
+                    totalNumberOfElements
+            );
+
+        } catch (SQLException e) {
+            throw new RepositoryException(
+                    "Could not load friends page: " + e.getMessage(), e
             );
         }
     }

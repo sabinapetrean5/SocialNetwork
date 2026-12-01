@@ -4,7 +4,10 @@ package service;
 import domain.Friendship;
 import domain.User;
 import repository.Repository;
+import repository.database.FriendshipDbRepository;
 import utils.Tuple;
+import utils.paging.Page;
+import utils.paging.Pageable;
 import validation.FriendshipValidator;
 import validation.ValidationException;
 
@@ -48,9 +51,55 @@ public class FriendshipService {
     }
 
     /**
+     * Retrieves a page of friends for a specified user.
+     *
+     * <p>Pagination is supported by the database repository.
+     * The requested user must exist.</p>
+     *
+     * @param userId the identifier of the user
+     * @param pageable the requested page number and page size
+     * @return a page containing the user's friends
+     * @throws IllegalArgumentException if userId or pageable is null
+     * @throws ValidationException if the user does not exist
+     * @throws UnsupportedOperationException if the repository
+     *         does not support friend pagination
+     */
+    public Page<User> getFriendsOnPage(
+            Long userId,
+            Pageable pageable) {
+
+        if (userId == null || pageable == null) {
+            throw new IllegalArgumentException(
+                    "User ID and pageable cannot be null."
+            );
+        }
+
+        if (userService.findUserById(userId).isEmpty()) {
+            throw new ValidationException(
+                    "User with ID " + userId + " does not exist."
+            );
+        }
+
+        if (friendshipRepository instanceof FriendshipDbRepository) {
+            FriendshipDbRepository databaseRepository =
+                    (FriendshipDbRepository) friendshipRepository;
+
+            return databaseRepository.findFriendsOnPage(
+                    userId,
+                    pageable
+            );
+        }
+
+        throw new UnsupportedOperationException(
+                "Friend pagination is supported only by the database repository."
+        );
+    }
+
+    /**
      * Creates a friendship between two existing users.
-     * The identifiers are normalized to prevent the same friendship
-     * from being stored in both orders.
+     *
+     * <p>The identifiers are normalized to prevent the same
+     * friendship from being stored in both orders.</p>
      *
      * @param firstUserId the identifier of the first user
      * @param secondUserId the identifier of the second user
@@ -132,8 +181,9 @@ public class FriendshipService {
 
     /**
      * Removes all friendships involving a specified user.
-     * The friendship identifiers are collected using the Stream API
-     * before the corresponding repository entries are deleted.
+     *
+     * <p>The friendship identifiers are collected using the Stream API
+     * before the corresponding repository entries are deleted.</p>
      *
      * @param userId the identifier of the user whose friendships
      *               must be removed

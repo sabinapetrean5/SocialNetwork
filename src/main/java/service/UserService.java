@@ -2,7 +2,10 @@
 package service;
 
 import domain.User;
+import repository.PagingRepository;
 import repository.Repository;
+import utils.paging.Page;
+import utils.paging.Pageable;
 import validation.ValidationException;
 
 import java.util.Optional;
@@ -30,6 +33,35 @@ public class UserService {
      */
     public Iterable<User> getAllUsers() {
         return userRepository.findAll();
+    }
+
+    /**
+     * Retrieves a page of users.
+     *
+     * @param pageable the requested page number and page size
+     * @return a page containing the requested users
+     * @throws IllegalArgumentException if pageable is null
+     * @throws UnsupportedOperationException if the repository
+     *         does not support pagination
+     */
+    public Page<User> getUsersOnPage(Pageable pageable) {
+        if (pageable == null) {
+            throw new IllegalArgumentException(
+                    "Pageable cannot be null."
+            );
+        }
+
+        if (userRepository instanceof PagingRepository<?, ?>) {
+            @SuppressWarnings("unchecked")
+            PagingRepository<Long, User> pagingRepository =
+                    (PagingRepository<Long, User>) userRepository;
+
+            return pagingRepository.findAllOnPage(pageable);
+        }
+
+        throw new UnsupportedOperationException(
+                "The current user repository does not support pagination."
+        );
     }
 
     /**
