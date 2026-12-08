@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="ui.UserController"
+            prefWidth="850"
+            prefHeight="550">
+
+    <top>
+        <VBox spacing="12" style="-fx-padding: 20;">
+
+            <Label text="Social Network - Users"
+                   style="-fx-font-size: 22px;
+                          -fx-font-weight: bold;"/>
+
+            <HBox spacing="10">
+
+                <Button text="Add User"
+                        onAction="#handleAdd"/>
+
+                <Button text="Edit User"
+                        onAction="#handleEdit"/>
+
+                <Button text="Delete User"
+                        onAction="#handleDelete"/>
+
+            </HBox>
+        </VBox>
+    </top>
+
+    <center>
+        <TableView fx:id="usersTable">
+
+            <columns>
+                <TableColumn fx:id="idColumn"
+                             text="ID"
+                             prefWidth="100"/>
+
+                <TableColumn fx:id="firstNameColumn"
+                             text="First Name"
+                             prefWidth="250"/>
+
+                <TableColumn fx:id="lastNameColumn"
+                             text="Last Name"
+                             prefWidth="250"/>
+            </columns>
+
+        </TableView>
+    </center>
+
+    <bottom>
+        <HBox alignment="CENTER"
+              spacing="15"
+              style="-fx-padding: 15;">
+
+            <Button fx:id="previousButton"
+                    text="Previous"
+                    onAction="#handlePrevious"/>
+
+            <Label fx:id="pageLabel"
+                   text="Pagina 1 din 1"/>
+
+            <Button fx:id="nextButton"
+                    text="Next"
+                    onAction="#handleNext"/>
+
+        </HBox>
+    </bottom>
+
+</BorderPane>

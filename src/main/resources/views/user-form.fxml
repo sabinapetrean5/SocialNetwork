@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns:fx="http://javafx.com/fxml"
+      fx:controller="ui.UserFormController"
+      spacing="15"
+      alignment="CENTER_LEFT"
+      prefWidth="350"
+      prefHeight="250"
+      style="-fx-padding: 25;">
+
+    <Label fx:id="formTitle"
+           text="User"
+           style="-fx-font-size: 20px; -fx-font-weight: bold;"/>
+
+    <Label text="First Name:"/>
+
+    <TextField fx:id="firstNameField"
+               promptText="Enter first name"/>
+
+    <Label text="Last Name:"/>
+
+    <TextField fx:id="lastNameField"
+               promptText="Enter last name"/>
+
+    <HBox spacing="10" alignment="CENTER_RIGHT">
+
+        <Button text="Save"
+                onAction="#handleSave"/>
+
+        <Button text="Cancel"
+                onAction="#handleCancel"/>
+
+    </HBox>
+
+</VBox>
