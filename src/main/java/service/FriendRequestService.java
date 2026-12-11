@@ -220,67 +220,104 @@ public class FriendRequestService implements Observable {
     }
 
     /**
-     * Approves a pending friend request.
-     *
-     * <p>The friendship is created and the request is
-     * approved in a single database transaction.</p>
+     * Approves a pending request and creates its friendship.
+     * JDBC repositories retain their existing atomic transaction; other
+     * repositories use the standard save/update contract.
      *
      * @param requestId request identifier
      * @param receiverId acting receiver identifier
      * @return true if approval succeeded
      */
-    public boolean approveRequest(
-            Long requestId,
-            Long receiverId) {
+    public boolean approveRequest(Long requestId, Long receiverId) {
+        FriendRequest request = validatePendingRequest(requestId, receiverId);
 
-        validatePendingRequest(requestId, receiverId);
-
-        FriendRequestDbRepository dbRepository =
-                getDatabaseRepository();
-
-        boolean approved = dbRepository.approveRequest(
-                requestId,
-                receiverId
-        );
+        boolean approved = requestRepository instanceof FriendRequestDbRepository dbRepository
+                ? dbRepository.approveRequest(requestId, receiverId)
+                : approveWithRepositories(request);
 
         if (approved) {
+            request.setStatus(FriendRequestStatus.APPROVED);
             notifyObservers();
             friendshipService.notifyObservers();
         }
-
         return approved;
     }
 
     /**
-     * Rejects a pending friend request atomically.
-     *
-     * <p>Only the receiver may reject the request.
-     * The database ensures that the status changes
-     * from PENDING to REJECTED only once.</p>
+     * Rejects a pending request without creating any friendship.
+     * JDBC repositories retain the existing atomic conditional update.
      *
      * @param requestId request identifier
      * @param receiverId acting receiver identifier
      * @return true if rejection succeeded
      */
-    public boolean rejectRequest(
-            Long requestId,
-            Long receiverId) {
+    public boolean rejectRequest(Long requestId, Long receiverId) {
+        FriendRequest request = validatePendingRequest(requestId, receiverId);
 
-        validatePendingRequest(requestId, receiverId);
-
-        FriendRequestDbRepository dbRepository =
-                getDatabaseRepository();
-
-        boolean rejected = dbRepository.rejectRequest(
-                requestId,
-                receiverId
-        );
+        boolean rejected = requestRepository instanceof FriendRequestDbRepository dbRepository
+                ? dbRepository.rejectRequest(requestId, receiverId)
+                : updateStatus(request, FriendRequestStatus.REJECTED);
 
         if (rejected) {
+            request.setStatus(FriendRequestStatus.REJECTED);
             notifyObservers();
         }
-
         return rejected;
+    }
+
+    /**
+     * Approves a request through the generic repository contract.
+     * If updating the request fails, the newly created friendship is removed.
+     * JDBC repositories use their own transaction instead of this compensation.
+     *
+     * @param request the validated pending request
+     * @return true if both repository operations succeeded
+     */
+    private boolean approveWithRepositories(FriendRequest request) {
+        User sender = request.getSender();
+        User receiver = request.getReceiver();
+        Tuple<Long, Long> friendshipId =
+                createFriendshipId(sender.getId(), receiver.getId());
+
+        User first = sender.getId().equals(friendshipId.getT1()) ? sender : receiver;
+        User second = sender.getId().equals(friendshipId.getT2()) ? sender : receiver;
+        Friendship friendship = new Friendship(friendshipId, first, second);
+
+        if (friendshipRepository.save(friendship) != null) {
+            return false;
+        }
+
+        boolean updated;
+        try {
+            updated = updateStatus(request, FriendRequestStatus.APPROVED);
+        } catch (RuntimeException e) {
+            try {
+                friendshipRepository.delete(friendshipId);
+            } catch (RuntimeException compensationError) {
+                e.addSuppressed(compensationError);
+            }
+            throw e;
+        }
+
+        if (!updated) {
+            friendshipRepository.delete(friendshipId);
+        }
+        return updated;
+    }
+
+    /**
+     * Persists a status change through a generic repository without mutating
+     * the original request before the update succeeds.
+     *
+     * @param request the validated pending request
+     * @param status the new status
+     * @return true if the request was updated
+     */
+    private boolean updateStatus(FriendRequest request, FriendRequestStatus status) {
+        FriendRequest updated = new FriendRequest(
+                request.getId(), request.getSender(), request.getReceiver(),
+                status, request.getRequestDate());
+        return requestRepository.update(updated) == null;
     }
 
     /**
@@ -326,26 +363,6 @@ public class FriendRequestService implements Observable {
         }
 
         return request;
-    }
-
-    /**
-     * Returns the database repository required
-     * for transactional request processing.
-     *
-     * @return the JDBC friend request repository
-     */
-    private FriendRequestDbRepository getDatabaseRepository() {
-
-        if (!(requestRepository
-                instanceof FriendRequestDbRepository)) {
-
-            throw new UnsupportedOperationException(
-                    "Friend request processing requires "
-                            + "the database repository."
-            );
-        }
-
-        return (FriendRequestDbRepository) requestRepository;
     }
 
     /**

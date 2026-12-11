@@ -73,14 +73,32 @@ public class FriendshipDbRepository implements PagingRepository<Tuple<Long, Long
         }
     }
 
-    /** {@inheritDoc} */
+    /**
+     * Loads all friendships with both users in a single SQL query.
+     *
+     * @return the stored friendships ordered by identifier
+     */
     @Override
     public Iterable<Friendship> findAll() {
         List<Friendship> result = new ArrayList<>();
-        String sql = "SELECT id1, id2, friends_from FROM friendships ORDER BY id1, id2";
+        String sql = """
+                SELECT f.id1, f.id2, f.friends_from,
+                       a.first_name AS first_a, a.last_name AS last_a,
+                       b.first_name AS first_b, b.last_name AS last_b
+                FROM friendships f
+                JOIN users a ON a.id = f.id1
+                JOIN users b ON b.id = f.id2
+                ORDER BY f.id1, f.id2
+                """;
         try (Connection c = connect(); PreparedStatement s = c.prepareStatement(sql);
              ResultSet rs = s.executeQuery()) {
-            while (rs.next()) result.add(extract(rs));
+            while (rs.next()) {
+                long a = rs.getLong("id1"), b = rs.getLong("id2");
+                User first = new User(rs.getString("first_a"), rs.getString("last_a"), a);
+                User second = new User(rs.getString("first_b"), rs.getString("last_b"), b);
+                result.add(new Friendship(new Tuple<>(a, b), first, second,
+                        rs.getTimestamp("friends_from").toLocalDateTime()));
+            }
             return result;
         } catch (SQLException e) {
             throw new RepositoryException("Could not load friendships: " + e.getMessage(), e);

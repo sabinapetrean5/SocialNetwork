@@ -12,6 +12,7 @@ import javafx.stage.Stage;
 import repository.Repository;
 import repository.factory.RepositoryFactory;
 import service.FriendRequestService;
+import service.ReportService;
 import service.FriendshipService;
 import service.UserService;
 import utils.Tuple;
@@ -96,6 +97,9 @@ public class StartApplication extends Application {
                         friendshipService
                 );
 
+        ReportService reportService = new ReportService(
+                userRepository, friendshipRepository, friendRequestRepository);
+
         /*
          * Refresh friendship and friend request views when
          * user data changes, including cascading deletions.
@@ -123,6 +127,7 @@ public class StartApplication extends Application {
                 friendshipService,
                 friendRequestService
         );
+        controller.setReportService(reportService);
 
         Scene scene = new Scene(root);
 

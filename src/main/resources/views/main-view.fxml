@@ -9,10 +9,12 @@
             prefHeight="600">
 
     <top>
-        <Label text="Social Network"
-               style="-fx-font-size: 24px;
-                      -fx-font-weight: bold;
-                      -fx-padding: 20;"/>
+        <HBox alignment="CENTER_LEFT" spacing="20" style="-fx-padding: 20;">
+            <Label text="Social Network"
+                   style="-fx-font-size: 24px; -fx-font-weight: bold;"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="Reports" onAction="#onReports"/>
+        </HBox>
     </top>
 
     <center>

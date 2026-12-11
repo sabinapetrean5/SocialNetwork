@@ -3,6 +3,15 @@ package ui;
 
 import domain.User;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
+import service.ReportService;
+import utils.MessageAlert;
+
+import java.io.IOException;
 import service.FriendRequestService;
 import service.FriendshipService;
 import service.UserService;
@@ -25,6 +34,38 @@ public class MainController {
     private FriendRequestController friendRequestsViewController;
 
     private User currentUser;
+    private ReportService reportService;
+
+    /**
+     * Injects the service used by the reports window.
+     *
+     * @param reportService the report service
+     */
+    public void setReportService(ReportService reportService) {
+        this.reportService = reportService;
+    }
+
+    /**
+     * Opens the reports window for the currently selected user.
+     * The global ranking remains available even without a selection.
+     */
+    @FXML
+    private void onReports() {
+        try {
+            FXMLLoader loader = new FXMLLoader(
+                    getClass().getResource("/views/reports-view.fxml"));
+            Parent root = loader.load();
+            ReportController controller = loader.getController();
+            controller.setContext(reportService, currentUser);
+            Stage stage = new Stage();
+            stage.setTitle("Social Network - Reports");
+            stage.initModality(Modality.APPLICATION_MODAL);
+            stage.setScene(new Scene(root));
+            stage.showAndWait();
+        } catch (IOException | RuntimeException e) {
+            MessageAlert.showError("Could not open reports: " + e.getMessage());
+        }
+    }
 
     /**
      * Initializes the application controllers and their services.
